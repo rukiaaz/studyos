@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StudyOS — IT Student Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080808;--fg:#e8e8e4;--dim:#4a4a4a;--border:#1e1e1e;
+  --accent:#e8e8e4;--green:#3ddc84;--red:#ff6b6b;--yellow:#ffd93d;--blue:#6bceff;
+  --font:'Space Mono',monospace;--ease:cubic-bezier(.16,1,.3,1);--back:cubic-bezier(.34,1.56,.64,1)
+}
+html,body{width:100%;min-height:100%;background:var(--bg);color:var(--fg);font-family:var(--font);overflow-x:hidden;cursor:none}
+
+/* Cursor */
+#cur{position:fixed;width:7px;height:7px;background:var(--fg);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);mix-blend-mode:difference;transition:width .2s,height .2s}
+#cur.h{width:14px;height:14px}
+#cur-ring{position:fixed;width:30px;height:30px;border:1px solid rgba(232,232,228,.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:width .35s var(--back),height .35s var(--back)}
+#cur-ring.h{width:56px;height:56px;opacity:.3}
+.rip{position:fixed;border-radius:50%;background:rgba(232,232,228,.08);pointer-events:none;z-index:9997;transform:translate(-50%,-50%) scale(0);animation:rip .6s var(--ease) forwards}
+@keyframes rip{to{transform:translate(-50%,-50%) scale(1);opacity:0}}
+
+/* Fog canvas */
+#fog{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+#app{position:relative;z-index:1;min-height:100vh}
+
+/* Header */
+header{padding:36px 60px 0;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:24px}
+.logo{font-size:14px;font-weight:700;letter-spacing:-.01em}
+.logo span{color:var(--dim);font-weight:400;font-size:12px}
+.tagline{font-size:9px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase}
+
+/* Hero */
+.hero{padding:52px 60px 44px;border-bottom:1px solid var(--border)}
+.hero h1{font-size:clamp(32px,5vw,70px);font-weight:700;letter-spacing:-.03em;line-height:.92;margin-bottom:18px}
+.hero h1 .ln{overflow:hidden;display:block}
+.hero h1 .ln span{display:block;animation:su .9s var(--ease) both}
+.hero h1 .ln:nth-child(1) span{animation-delay:.1s}
+.hero h1 .ln:nth-child(2) span{animation-delay:.22s}
+.hero p{font-size:12px;color:var(--dim);line-height:2;max-width:480px;margin-top:16px}
+@keyframes su{from{opacity:0;transform:translateY(100%)}to{opacity:1;transform:translateY(0)}}
+
+/* Nav tabs */
+.nav{display:flex;gap:0;border-bottom:1px solid var(--border);padding:0 60px;overflow-x:auto}
+.nav-btn{background:none;border:none;border-bottom:2px solid transparent;color:var(--dim);font-family:var(--font);font-size:10px;letter-spacing:.18em;text-transform:uppercase;padding:18px 24px;cursor:none;transition:color .3s,border-color .3s;white-space:nowrap}
+.nav-btn:hover{color:var(--fg)}
+.nav-btn.active{color:var(--fg);border-bottom-color:var(--fg)}
+
+/* Panels */
+.panel{display:none;padding:52px 60px;animation:fadeUp .4s var(--ease)}
+.panel.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+.label{font-size:9px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase;margin-bottom:18px;display:block}
+
+/* Shared inputs */
+input[type=text],input[type=number],textarea,select{
+  background:none;border:1px solid var(--border);color:var(--fg);font-family:var(--font);
+  font-size:11px;padding:10px 14px;outline:none;transition:border-color .3s;cursor:none;
+  letter-spacing:.03em;width:100%
+}
+input[type=text]:focus,input[type=number]:focus,textarea:focus,select:focus{border-color:rgba(232,232,228,.4)}
+select option{background:#111}
+textarea{resize:vertical;min-height:100px;line-height:1.8}
+
+.btn{background:none;border:1px solid var(--border);color:var(--fg);font-family:var(--font);font-size:10px;
+  letter-spacing:.12em;padding:10px 20px;cursor:none;transition:border-color .3s,color .3s;text-transform:uppercase}
+.btn:hover{border-color:var(--fg)}
+.btn.primary{border-color:var(--fg)}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn.success{border-color:var(--green);color:var(--green)}
+
+/* ─── FLASHCARD ─── */
+.fc-grid{display:grid;grid-template-columns:1fr 1fr;gap:52px;align-items:start}
+@media(max-width:800px){.fc-grid{grid-template-columns:1fr}}
+.card-area{perspective:1000px;min-height:260px;margin-bottom:24px}
+.card{width:100%;min-height:260px;position:relative;transform-style:preserve-3d;transition:transform .6s var(--ease);cursor:none}
+.card.flipped{transform:rotateY(180deg)}
+.card-face{position:absolute;inset:0;backface-visibility:hidden;border:2px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;text-align:center}
+.card-front{background:rgba(255,255,255,.01)}
+.card-back{background:rgba(61,220,132,.03);border-color:rgba(61,220,132,.2);transform:rotateY(180deg)}
+.card-tag{font-size:9px;letter-spacing:.2em;color:var(--dim);text-transform:uppercase;margin-bottom:16px}
+.card-text{font-size:14px;line-height:1.7}
+.card-answer{font-size:13px;line-height:1.8;color:var(--green)}
+.fc-controls{display:flex;gap:12px;margin-bottom:24px;flex-wrap:wrap}
+.fc-progress{font-size:11px;color:var(--dim);margin-bottom:16px}
+.fc-add{display:grid;gap:10px}
+.deck-list{margin-top:24px;display:grid;gap:8px}
+.deck-item{border:1px solid var(--border);padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.deck-item .q{color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:200px}
+
+/* ─── POMODORO ─── */
+.pomo-center{display:flex;flex-direction:column;align-items:center;padding:40px 0}
+.pomo-ring{position:relative;width:280px;height:280px;margin-bottom:40px}
+.pomo-ring svg{width:280px;height:280px;transform:rotate(-90deg)}
+.pomo-ring circle{fill:none;stroke-width:2}
+.ring-bg{stroke:var(--border)}
+.ring-fg{stroke:var(--fg);stroke-linecap:round;transition:stroke-dashoffset .5s var(--ease),stroke .3s}
+.pomo-time{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.pomo-display{font-size:48px;font-weight:700;letter-spacing:-.03em}
+.pomo-mode{font-size:9px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase;margin-top:8px}
+.pomo-btns{display:flex;gap:16px;margin-bottom:32px}
+.pomo-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;width:100%;max-width:420px}
+.pomo-stat{text-align:center;border:1px solid var(--border);padding:16px}
+.pomo-stat-val{font-size:24px;font-weight:700}
+.pomo-stat-label{font-size:9px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase;margin-top:6px}
+.pomo-modes{display:flex;gap:8px;margin-bottom:32px}
+.mode-btn{background:none;border:1px solid var(--border);color:var(--dim);font-family:var(--font);font-size:9px;
+  letter-spacing:.14em;padding:8px 16px;cursor:none;transition:all .3s;text-transform:uppercase}
+.mode-btn.active{border-color:var(--fg);color:var(--fg)}
+
+/* ─── GPA ─── */
+.gpa-grid{display:grid;grid-template-columns:1fr 320px;gap:52px;align-items:start}
+@media(max-width:800px){.gpa-grid{grid-template-columns:1fr}}
+.subject-row{display:grid;grid-template-columns:1fr 100px 100px 32px;gap:8px;margin-bottom:8px;align-items:center}
+.remove-row{background:none;border:1px solid var(--border);color:var(--dim);font-family:var(--font);
+  font-size:14px;width:32px;height:38px;cursor:none;transition:all .3s;flex-shrink:0}
+.remove-row:hover{border-color:var(--red);color:var(--red)}
+.gpa-display{border:2px solid var(--border);padding:40px;text-align:center;margin-bottom:24px}
+.gpa-number{font-size:72px;font-weight:700;letter-spacing:-.04em;line-height:1}
+.gpa-label{font-size:9px;letter-spacing:.22em;color:var(--dim);text-transform:uppercase;margin-top:12px}
+.grade-ref{border:1px solid var(--border);padding:16px}
+.grade-row{display:flex;justify-content:space-between;font-size:11px;padding:6px 0;border-bottom:1px solid var(--border)}
+.grade-row:last-child{border:none}
+.grade-row .g{color:var(--dim)}
+
+/* ─── TODO ─── */
+.todo-grid{display:grid;grid-template-columns:1fr 280px;gap:52px;align-items:start}
+@media(max-width:800px){.todo-grid{grid-template-columns:1fr}}
+.todo-add{display:grid;gap:8px;margin-bottom:32px}
+.todo-add-row{display:grid;grid-template-columns:1fr auto auto;gap:8px}
+.todo-list{display:grid;gap:6px}
+.todo-item{border:1px solid var(--border);padding:14px 16px;display:grid;grid-template-columns:auto 1fr auto auto;gap:12px;align-items:center;transition:border-color .3s,opacity .3s}
+.todo-item.done{opacity:.4}
+.todo-item.done .todo-text{text-decoration:line-through}
+.todo-check{width:18px;height:18px;border:1px solid var(--border);background:none;cursor:none;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;transition:all .3s}
+.todo-check.checked{border-color:var(--green);color:var(--green)}
+.todo-text{font-size:12px}
+.todo-pri{font-size:9px;letter-spacing:.1em;padding:3px 8px;border:1px solid}
+.todo-pri.high{border-color:var(--red);color:var(--red)}
+.todo-pri.med{border-color:var(--yellow);color:var(--yellow)}
+.todo-pri.low{border-color:var(--dim);color:var(--dim)}
+.todo-del{background:none;border:none;color:var(--dim);font-family:var(--font);font-size:16px;cursor:none;transition:color .3s}
+.todo-del:hover{color:var(--red)}
+.todo-filters{display:flex;gap:8px;margin-bottom:20px}
+.filter-btn{background:none;border:1px solid var(--border);color:var(--dim);font-family:var(--font);
+  font-size:9px;letter-spacing:.12em;padding:6px 14px;cursor:none;transition:all .3s;text-transform:uppercase}
+.filter-btn.active{border-color:var(--fg);color:var(--fg)}
+.todo-meta{font-size:10px;color:var(--dim);padding:20px;border:1px solid var(--border)}
+.todo-meta-row{display:flex;justify-content:space-between;margin-bottom:8px}
+.todo-meta-row:last-child{margin:0}
+
+/* ─── NOTES ─── */
+.notes-grid{display:grid;grid-template-columns:220px 1fr;gap:0;min-height:500px;border:1px solid var(--border)}
+.notes-sidebar{border-right:1px solid var(--border);padding:16px}
+.note-item{padding:10px 12px;border:1px solid transparent;cursor:none;transition:border-color .2s;margin-bottom:4px}
+.note-item:hover{border-color:var(--border)}
+.note-item.active{border-color:rgba(232,232,228,.3)}
+.note-item-title{font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note-item-date{font-size:9px;color:var(--dim);margin-top:4px;letter-spacing:.06em}
+.notes-editor{display:grid;grid-template-rows:auto 1fr;flex:1}
+.note-titlebar{padding:12px 16px;border-bottom:1px solid var(--border);display:flex;gap:12px;align-items:center}
+.note-title-input{background:none;border:none;color:var(--fg);font-family:var(--font);font-size:13px;font-weight:700;outline:none;flex:1;letter-spacing:-.01em}
+.note-body{padding:20px 24px;background:none;border:none;color:var(--fg);font-family:var(--font);font-size:12px;line-height:2;outline:none;resize:none;min-height:400px;width:100%}
+.notes-toolbar{display:flex;gap:8px;padding:8px 16px;border-bottom:1px solid var(--border)}
+.md-btn{background:none;border:1px solid var(--border);color:var(--dim);font-family:var(--font);font-size:10px;
+  padding:4px 10px;cursor:none;transition:all .3s}
+.md-btn:hover{border-color:var(--fg);color:var(--fg)}
+.md-preview{display:none;padding:20px 24px;min-height:400px;font-size:12px;line-height:2;overflow-y:auto}
+.md-preview.show{display:block}
+.note-body.hide{display:none}
+.add-note-btn{width:100%;margin-top:12px}
+.note-count{font-size:9px;letter-spacing:.16em;color:var(--dim);text-transform:uppercase;margin-bottom:12px}
+
+/* Scrollbar */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border)}
+
+@media(max-width:768px){
+  header,.hero,.panel{padding-left:24px;padding-right:24px}
+  .nav{padding:0 24px}
+  .subject-row{grid-template-columns:1fr 80px 80px 32px}
+  .todo-add-row{grid-template-columns:1fr}
+  .notes-grid{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  .notes-sidebar{border-right:none;border-bottom:1px solid var(--border)}
+}
+</style>
+</head>
+<body>
+<canvas id="fog"></canvas>
+<div id="cur"></div>
+<div id="cur-ring"></div>
+
+<div id="app">
+  <header>
+    <div class="logo">StudyOS <span>/ IT Student Hub</span></div>
+    <div class="tagline">Study · Focus · Track · Build</div>
+  </header>
+
+  <div class="hero">
+    <h1>
+      <span class="ln"><span>Your IT</span></span>
+      <span class="ln"><span>Command Center.</span></span>
+    </h1>
+    <p>Flashcards, Pomodoro timer, GPA calculator, task manager, and note-taking — all in one dark, minimal workspace built for IT students.</p>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" data-panel="flashcard">01 Flashcards</button>
+    <button class="nav-btn" data-panel="pomodoro">02 Pomodoro</button>
+    <button class="nav-btn" data-panel="gpa">03 GPA Calc</button>
+    <button class="nav-btn" data-panel="todo">04 Tasks</button>
+    <button class="nav-btn" data-panel="notes">05 Notes</button>
+  </nav>
+
+  <!-- ═══════════════ FLASHCARDS ═══════════════ -->
+  <div class="panel active" id="panel-flashcard">
+    <div class="fc-grid">
+      <div>
+        <span class="label">Study Deck</span>
+        <div class="pomo-modes" id="category-tabs">
+          <button class="mode-btn active" data-cat="all">All</button>
+          <button class="mode-btn" data-cat="networking">Networking</button>
+          <button class="mode-btn" data-cat="os">OS</button>
+          <button class="mode-btn" data-cat="programming">Programming</button>
+          <button class="mode-btn" data-cat="security">Security</button>
+        </div>
+        <div class="fc-progress" id="fc-progress">Card 1 of 8</div>
+        <div class="card-area">
+          <div class="card" id="flashcard" onclick="flipCard()">
+            <div class="card-face card-front">
+              <div class="card-tag" id="fc-cat">Networking</div>
+              <div class="card-text" id="fc-q">What does OSI stand for?</div>
+            </div>
+            <div class="card-face card-back">
+              <div class="card-tag">Answer</div>
+              <div class="card-answer" id="fc-a">Open Systems Interconnection — a 7-layer conceptual model for network communication.</div>
+            </div>
+          </div>
+        </div>
+        <div class="fc-controls">
+          <button class="btn" onclick="prevCard()">← Prev</button>
+          <button class="btn primary" onclick="flipCard()">Flip Card</button>
+          <button class="btn" onclick="nextCard()">Next →</button>
+          <button class="btn" onclick="shuffleCards()">⇌ Shuffle</button>
+        </div>
+      </div>
+      <div>
+        <span class="label">Add Card</span>
+        <div class="fc-add">
+          <select id="new-cat">
+            <option value="networking">Networking</option>
+            <option value="os">OS</option>
+            <option value="programming">Programming</option>
+            <option value="security">Security</option>
+            <option value="other">Other</option>
+          </select>
+          <input type="text" id="new-q" placeholder="Question...">
+          <textarea id="new-a" placeholder="Answer..." style="min-height:80px"></textarea>
+          <button class="btn primary" onclick="addCard()">Add Card</button>
+        </div>
+        <div class="deck-list" id="deck-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ POMODORO ═══════════════ -->
+  <div class="panel" id="panel-pomodoro">
+    <div class="pomo-center">
+      <span class="label">Timer Mode</span>
+      <div class="pomo-modes">
+        <button class="mode-btn active" onclick="setMode('work',25)">Focus 25</button>
+        <button class="mode-btn" onclick="setMode('short',5)">Short Break 5</button>
+        <button class="mode-btn" onclick="setMode('long',15)">Long Break 15</button>
+      </div>
+
+      <div class="pomo-ring">
+        <svg viewBox="0 0 280 280">
+          <circle class="ring-bg" cx="140" cy="140" r="130" stroke-dasharray="816.8" stroke-dashoffset="0"/>
+          <circle class="ring-fg" id="ring-fg" cx="140" cy="140" r="130" stroke-dasharray="816.8" stroke-dashoffset="0"/>
+        </svg>
+        <div class="pomo-time">
+          <div class="pomo-display" id="pomo-display">25:00</div>
+          <div class="pomo-mode" id="pomo-mode-label">Focus Session</div>
+        </div>
+      </div>
+
+      <div class="pomo-btns">
+        <button class="btn" onclick="resetTimer()">Reset</button>
+        <button class="btn primary" id="start-btn" onclick="toggleTimer()">Start</button>
+      </div>
+
+      <div class="pomo-stats">
+        <div class="pomo-stat">
+          <div class="pomo-stat-val" id="stat-sessions">0</div>
+          <div class="pomo-stat-label">Sessions</div>
+        </div>
+        <div class="pomo-stat">
+          <div class="pomo-stat-val" id="stat-minutes">0</div>
+          <div class="pomo-stat-label">Min Focused</div>
+        </div>
+        <div class="pomo-stat">
+          <div class="pomo-stat-val" id="stat-breaks">0</div>
+          <div class="pomo-stat-label">Breaks</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ GPA ═══════════════ -->
+  <div class="panel" id="panel-gpa">
+    <div class="gpa-grid">
+      <div>
+        <span class="label">Subjects</span>
+        <div id="subjects-list"></div>
+        <button class="btn" style="margin-top:8px" onclick="addSubject()">+ Add Subject</button>
+      </div>
+      <div>
+        <div class="gpa-display">
+          <div class="gpa-number" id="gpa-number">0.00</div>
+          <div class="gpa-label">GPA / Weighted Average</div>
+        </div>
+        <span class="label">Grade Reference</span>
+        <div class="grade-ref">
+          <div class="grade-row"><span>1.0</span><span class="g">97–100%</span><span>Excellent</span></div>
+          <div class="grade-row"><span>1.25</span><span class="g">94–96%</span><span>Superior</span></div>
+          <div class="grade-row"><span>1.5</span><span class="g">91–93%</span><span>Very Good</span></div>
+          <div class="grade-row"><span>1.75</span><span class="g">88–90%</span><span>Good</span></div>
+          <div class="grade-row"><span>2.0</span><span class="g">85–87%</span><span>Satisfactory</span></div>
+          <div class="grade-row"><span>2.25</span><span class="g">82–84%</span><span>Fairly Sat.</span></div>
+          <div class="grade-row"><span>2.5</span><span class="g">79–81%</span><span>Fair</span></div>
+          <div class="grade-row"><span>2.75</span><span class="g">76–78%</span><span>Passing</span></div>
+          <div class="grade-row"><span>3.0</span><span class="g">75%</span><span>Conditional</span></div>
+          <div class="grade-row"><span>5.0</span><span class="g">below 75%</span><span>Fail</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ TODO ═══════════════ -->
+  <div class="panel" id="panel-todo">
+    <div class="todo-grid">
+      <div>
+        <span class="label">Task Queue</span>
+        <div class="todo-add">
+          <div class="todo-add-row">
+            <input type="text" id="todo-input" placeholder="New task..." onkeydown="if(event.key==='Enter')addTodo()">
+            <select id="todo-pri-sel" style="width:100px">
+              <option value="high">High</option>
+              <option value="med" selected>Medium</option>
+              <option value="low">Low</option>
+            </select>
+            <button class="btn primary" onclick="addTodo()">Add</button>
+          </div>
+          <input type="text" id="todo-deadline" placeholder="Deadline (e.g. March 10)..." style="font-size:10px">
+        </div>
+        <div class="todo-filters">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="active">Active</button>
+          <button class="filter-btn" data-filter="done">Done</button>
+          <button class="filter-btn" data-filter="high">High Priority</button>
+        </div>
+        <div class="todo-list" id="todo-list"></div>
+      </div>
+      <div>
+        <span class="label">Summary</span>
+        <div class="todo-meta">
+          <div class="todo-meta-row"><span>Total</span><span id="meta-total">0</span></div>
+          <div class="todo-meta-row"><span>Active</span><span id="meta-active">0</span></div>
+          <div class="todo-meta-row"><span>Completed</span><span id="meta-done">0</span></div>
+          <div class="todo-meta-row"><span style="color:var(--red)">High Priority</span><span id="meta-high">0</span></div>
+          <div class="todo-meta-row"><span style="color:var(--yellow)">Medium</span><span id="meta-med">0</span></div>
+          <div class="todo-meta-row"><span style="color:var(--dim)">Low</span><span id="meta-low">0</span></div>
+        </div>
+        <button class="btn danger" style="margin-top:12px;width:100%" onclick="clearDone()">Clear Completed</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════ NOTES ═══════════════ -->
+  <div class="panel" id="panel-notes">
+    <span class="label">Markdown Notes</span>
+    <div class="notes-grid">
+      <div class="notes-sidebar">
+        <div class="note-count" id="note-count">0 notes</div>
+        <button class="btn add-note-btn" onclick="addNote()">+ New Note</button>
+        <div style="margin-top:12px" id="notes-sidebar-list"></div>
+      </div>
+      <div class="notes-editor">
+        <div class="notes-toolbar">
+          <button class="md-btn" onclick="mdWrap('**','**')">B</button>
+          <button class="md-btn" onclick="mdWrap('_','_')"><em>I</em></button>
+          <button class="md-btn" onclick="mdWrap('`','`')">&lt;/&gt;</button>
+          <button class="md-btn" onclick="mdWrap('## ','')">H</button>
+          <button class="md-btn" onclick="mdWrap('- ','')">List</button>
+          <button class="md-btn" onclick="togglePreview()" id="preview-btn">Preview</button>
+          <button class="btn danger" style="margin-left:auto;padding:4px 10px;font-size:9px" onclick="deleteNote()">Delete</button>
+        </div>
+        <div class="note-titlebar">
+          <input type="text" class="note-title-input" id="note-title" placeholder="Note title..." oninput="saveCurrentNote()">
+        </div>
+        <textarea class="note-body" id="note-body" placeholder="Write your notes here... Markdown is supported." oninput="saveCurrentNote()"></textarea>
+        <div class="md-preview" id="md-preview"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Cursor + Fog ──────────────────────────────────
+const cur=document.getElementById('cur'),ring=document.getElementById('cur-ring');
+let cx=0,cy=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{cx=e.clientX;cy=e.clientY;cur.style.left=cx+'px';cur.style.top=cy+'px'});
+(function ra(){rx+=(cx-rx)*.11;ry+=(cy-ry)*.11;ring.style.left=rx+'px';ring.style.top=ry+'px';requestAnimationFrame(ra)})();
+const ov=()=>{cur.classList.add('h');ring.classList.add('h')};
+const ou=()=>{cur.classList.remove('h');ring.classList.remove('h')};
+const rc=()=>document.querySelectorAll('button,select,input,textarea,.card,.note-item,.todo-item').forEach(el=>{el.addEventListener('mouseenter',ov);el.addEventListener('mouseleave',ou)});
+rc();new MutationObserver(rc).observe(document.body,{childList:true,subtree:true});
+document.addEventListener('click',e=>{const d=document.createElement('div');d.className='rip';d.style.cssText=`width:70px;height:70px;left:${e.clientX}px;top:${e.clientY}px`;document.body.appendChild(d);setTimeout(()=>d.remove(),600)});
+
+const C=document.getElementById('fog'),ctx=C.getContext('2d');
+let W,H,mx=.5,my=.5,tmx=.5,tmy=.5,fr=0;
+const rsz=()=>{W=C.width=window.innerWidth;H=C.height=window.innerHeight};
+rsz();window.addEventListener('resize',rsz);
+document.addEventListener('mousemove',e=>{tmx=e.clientX/W;tmy=e.clientY/H});
+const B=Array.from({length:6},(_,i)=>({phase:(i/6)*Math.PI*2,spd:.05+i*.006,cx:.15+(i/5)*.7,cy:.1+(i/5)*.8,orx:.2+(i%3)*.05,ory:.15+(i%2)*.1,size:.28+(i%3)*.08,alpha:.042+(i%3)*.01}));
+const P=Array.from({length:45},()=>({x:Math.random()*1920,y:Math.random()*1080,vx:(Math.random()-.5)*.14,vy:(Math.random()-.5)*.11,r:Math.random()*1.3+.3,a:Math.random()*.14+.03}));
+(function draw(){requestAnimationFrame(draw);if(++fr%2!==0)return;
+  mx+=(tmx-mx)*.04;my+=(tmy-my)*.04;ctx.clearRect(0,0,W,H);
+  for(const b of B){const bx=(b.cx+Math.sin(fr*.0013+b.phase)*b.orx)*W,by=(b.cy+Math.cos(fr*.001*.8+b.phase)*b.ory)*H,br=W*b.size*(1+.05*Math.sin(fr*.0002+b.phase)),g=ctx.createRadialGradient(bx,by,0,bx,by,br);g.addColorStop(0,`rgba(210,210,200,${b.alpha})`);g.addColorStop(.5,`rgba(200,200,190,${b.alpha*.28})`);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H)}
+  for(const p of P){p.x+=p.vx;p.y+=p.vy;if(p.x<0)p.x=W;if(p.x>W)p.x=0;if(p.y<0)p.y=H;if(p.y>H)p.y=0;const dx=mx*W-p.x,dy=my*H-p.y,d=Math.sqrt(dx*dx+dy*dy);if(d<160){p.vx+=dx/d*.007;p.vy+=dy/d*.007}p.vx*=.99;p.vy*=.99;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(220,220,210,${p.a})`;ctx.fill()}
+  const gx=mx*W,gy=my*H,g1=ctx.createRadialGradient(gx,gy,0,gx,gy,W*.24);g1.addColorStop(0,'rgba(230,230,220,0.08)');g1.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g1;ctx.fillRect(0,0,W,H);
+  const v=ctx.createRadialGradient(W/2,H/2,H*.15,W/2,H/2,H*.85);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,0.75)');ctx.fillStyle=v;ctx.fillRect(0,0,W,H)
+})();
+
+// ── Nav Tabs ──────────────────────────────────────
+document.querySelectorAll('.nav-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.panel).classList.add('active');
+  });
+});
+
+// ══════════════════════════════════════════════════
+// FLASHCARDS
+// ══════════════════════════════════════════════════
+let cards=[
+  {cat:'networking',q:'What does OSI stand for?',a:'Open Systems Interconnection — a 7-layer conceptual model for network communication.'},
+  {cat:'networking',q:'What is the difference between TCP and UDP?',a:'TCP is connection-oriented and reliable; UDP is connectionless and faster with no delivery guarantee.'},
+  {cat:'networking',q:'What port does HTTPS use?',a:'Port 443.'},
+  {cat:'os',q:'What is a deadlock?',a:'A state where two or more processes are waiting for each other to release resources, causing all to be stuck.'},
+  {cat:'os',q:'What is virtual memory?',a:'A memory management technique that uses disk space to extend RAM, giving processes more memory than physically available.'},
+  {cat:'programming',q:'What is Big O notation?',a:'A way to describe the time/space complexity of an algorithm in terms of input size, e.g., O(n), O(log n).'},
+  {cat:'programming',q:'What is recursion?',a:'A function that calls itself to solve smaller instances of a problem until a base case is reached.'},
+  {cat:'security',q:'What is SQL Injection?',a:'An attack where malicious SQL code is inserted into input fields to manipulate or access a database.'},
+];
+let filteredCards=[...cards],curCard=0,isFlipped=false,activeCat='all';
+
+function renderCard(){
+  if(filteredCards.length===0){
+    document.getElementById('fc-q').textContent='No cards in this category.';
+    document.getElementById('fc-a').textContent='Add some cards!';
+    document.getElementById('fc-cat').textContent='—';
+    document.getElementById('fc-progress').textContent='0 cards';
+    return;
+  }
+  isFlipped=false;
+  document.getElementById('flashcard').classList.remove('flipped');
+  const c=filteredCards[curCard];
+  document.getElementById('fc-q').textContent=c.q;
+  document.getElementById('fc-a').textContent=c.a;
+  document.getElementById('fc-cat').textContent=c.cat;
+  document.getElementById('fc-progress').textContent=`Card ${curCard+1} of ${filteredCards.length}`;
+}
+function flipCard(){document.getElementById('flashcard').classList.toggle('flipped')}
+function nextCard(){curCard=(curCard+1)%filteredCards.length;renderCard()}
+function prevCard(){curCard=(curCard-1+filteredCards.length)%filteredCards.length;renderCard()}
+function shuffleCards(){filteredCards.sort(()=>Math.random()-.5);curCard=0;renderCard()}
+function filterCards(){
+  filteredCards=activeCat==='all'?[...cards]:cards.filter(c=>c.cat===activeCat);
+  curCard=0;renderCard();renderDeckList();
+}
+function addCard(){
+  const q=document.getElementById('new-q').value.trim();
+  const a=document.getElementById('new-a').value.trim();
+  const cat=document.getElementById('new-cat').value;
+  if(!q||!a)return;
+  cards.push({cat,q,a});
+  document.getElementById('new-q').value='';
+  document.getElementById('new-a').value='';
+  filterCards();
+}
+function renderDeckList(){
+  const list=document.getElementById('deck-list');
+  const show=filteredCards.slice(0,6);
+  list.innerHTML=show.map((c,i)=>`<div class="deck-item"><span class="q">${c.q}</span><button class="btn danger" style="font-size:9px;padding:4px 8px" onclick="removeCard(${cards.indexOf(c)})">×</button></div>`).join('');
+}
+function removeCard(i){cards.splice(i,1);filterCards()}
+
+document.querySelectorAll('#category-tabs .mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('#category-tabs .mode-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    activeCat=btn.dataset.cat;
+    filterCards();
+  });
+});
+filterCards();
+
+// ══════════════════════════════════════════════════
+// POMODORO
+// ══════════════════════════════════════════════════
+let pomoDuration=25*60,pomoLeft=25*60,pomoRunning=false,pomoInterval=null;
+let sessions=0,totalMin=0,breaks=0,currentMode='work';
+const CIRC=2*Math.PI*130;
+
+function updateRing(){
+  const pct=pomoLeft/pomoDuration;
+  document.getElementById('ring-fg').style.strokeDashoffset=CIRC*(1-pct);
+  const hue=currentMode==='work'?'rgba(232,232,228,1)':currentMode==='short'?'#3ddc84':'#6bceff';
+  document.getElementById('ring-fg').style.stroke=hue;
+}
+function updateDisplay(){
+  const m=Math.floor(pomoLeft/60).toString().padStart(2,'0');
+  const s=(pomoLeft%60).toString().padStart(2,'0');
+  document.getElementById('pomo-display').textContent=`${m}:${s}`;
+  updateRing();
+}
+function toggleTimer(){
+  pomoRunning=!pomoRunning;
+  document.getElementById('start-btn').textContent=pomoRunning?'Pause':'Start';
+  if(pomoRunning){
+    pomoInterval=setInterval(()=>{
+      if(pomoLeft<=0){
+        clearInterval(pomoInterval);pomoRunning=false;
+        document.getElementById('start-btn').textContent='Start';
+        if(currentMode==='work'){sessions++;totalMin+=pomoDuration/60;}
+        else breaks++;
+        document.getElementById('stat-sessions').textContent=sessions;
+        document.getElementById('stat-minutes').textContent=totalMin;
+        document.getElementById('stat-breaks').textContent=breaks;
+        return;
+      }
+      pomoLeft--;updateDisplay();
+    },1000);
+  } else clearInterval(pomoInterval);
+}
+function resetTimer(){
+  clearInterval(pomoInterval);pomoRunning=false;pomoLeft=pomoDuration;
+  document.getElementById('start-btn').textContent='Start';updateDisplay();
+}
+function setMode(mode,min){
+  currentMode=mode;pomoDuration=min*60;
+  const labels={work:'Focus Session',short:'Short Break',long:'Long Break'};
+  document.getElementById('pomo-mode-label').textContent=labels[mode];
+  document.querySelectorAll('.pomo-modes .mode-btn').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+  resetTimer();
+}
+updateDisplay();
+
+// ══════════════════════════════════════════════════
+// GPA CALCULATOR
+// ══════════════════════════════════════════════════
+let subjects=[];
+function addSubject(){
+  subjects.push({name:'',grade:'',units:3});
+  renderSubjects();
+}
+function removeSubject(i){subjects.splice(i,1);renderSubjects()}
+function renderSubjects(){
+  const list=document.getElementById('subjects-list');
+  list.innerHTML=subjects.map((s,i)=>`
+    <div class="subject-row">
+      <input type="text" placeholder="Subject name..." value="${s.name}" oninput="subjects[${i}].name=this.value">
+      <input type="number" placeholder="Grade" min="1" max="5" step="0.25" value="${s.grade}" oninput="subjects[${i}].grade=this.value;calcGPA()">
+      <input type="number" placeholder="Units" min="1" max="6" value="${s.units}" oninput="subjects[${i}].units=this.value;calcGPA()">
+      <button class="remove-row" onclick="removeSubject(${i})">×</button>
+    </div>
+  `).join('');
+  calcGPA();
+}
+function calcGPA(){
+  const valid=subjects.filter(s=>s.grade&&s.units);
+  if(!valid.length){document.getElementById('gpa-number').textContent='0.00';return}
+  const totalPts=valid.reduce((sum,s)=>sum+parseFloat(s.grade)*parseFloat(s.units),0);
+  const totalUnits=valid.reduce((sum,s)=>sum+parseFloat(s.units),0);
+  document.getElementById('gpa-number').textContent=(totalPts/totalUnits).toFixed(2);
+}
+// Add 3 default subjects
+[{name:'Network Fundamentals',grade:1.5,units:3},{name:'Programming 1',grade:1.25,units:3},{name:'OS Concepts',grade:1.75,units:3}].forEach(s=>{subjects.push(s)});
+renderSubjects();
+
+// ══════════════════════════════════════════════════
+// TODO
+// ══════════════════════════════════════════════════
+let todos=[
+  {id:1,text:'Review OSI model layers',pri:'high',deadline:'March 5',done:false},
+  {id:2,text:'Finish programming assignment',pri:'high',deadline:'March 7',done:false},
+  {id:3,text:'Read chapter on memory management',pri:'med',deadline:'',done:false},
+  {id:4,text:'Practice subnetting exercises',pri:'med',deadline:'',done:true},
+];
+let todoFilter='all';
+let nextId=5;
+
+function addTodo(){
+  const text=document.getElementById('todo-input').value.trim();
+  if(!text)return;
+  todos.unshift({id:nextId++,text,pri:document.getElementById('todo-pri-sel').value,deadline:document.getElementById('todo-deadline').value,done:false});
+  document.getElementById('todo-input').value='';
+  document.getElementById('todo-deadline').value='';
+  renderTodos();
+}
+function toggleTodo(id){const t=todos.find(t=>t.id===id);if(t)t.done=!t.done;renderTodos()}
+function deleteTodo(id){todos=todos.filter(t=>t.id!==id);renderTodos()}
+function clearDone(){todos=todos.filter(t=>!t.done);renderTodos()}
+function renderTodos(){
+  let show=todos;
+  if(todoFilter==='active')show=todos.filter(t=>!t.done);
+  else if(todoFilter==='done')show=todos.filter(t=>t.done);
+  else if(todoFilter==='high')show=todos.filter(t=>t.pri==='high');
+  const list=document.getElementById('todo-list');
+  list.innerHTML=show.map(t=>`
+    <div class="todo-item ${t.done?'done':''}">
+      <div class="todo-check ${t.done?'checked':''}" onclick="toggleTodo(${t.id})">${t.done?'✓':''}</div>
+      <div>
+        <div class="todo-text">${t.text}</div>
+        ${t.deadline?`<div style="font-size:9px;color:var(--dim);margin-top:4px;letter-spacing:.06em">${t.deadline}</div>`:''}
+      </div>
+      <span class="todo-pri ${t.pri}">${t.pri}</span>
+      <button class="todo-del" onclick="deleteTodo(${t.id})">×</button>
+    </div>
+  `).join('');
+  document.getElementById('meta-total').textContent=todos.length;
+  document.getElementById('meta-active').textContent=todos.filter(t=>!t.done).length;
+  document.getElementById('meta-done').textContent=todos.filter(t=>t.done).length;
+  document.getElementById('meta-high').textContent=todos.filter(t=>t.pri==='high').length;
+  document.getElementById('meta-med').textContent=todos.filter(t=>t.pri==='med').length;
+  document.getElementById('meta-low').textContent=todos.filter(t=>t.pri==='low').length;
+}
+document.querySelectorAll('.todo-filters .filter-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');todoFilter=btn.dataset.filter;renderTodos();
+  });
+});
+renderTodos();
+
+// ══════════════════════════════════════════════════
+// NOTES
+// ══════════════════════════════════════════════════
+let notes=[
+  {id:1,title:'OSI Model Notes',body:'## OSI Model\n\nThe 7 layers:\n\n1. Physical\n2. Data Link\n3. Network\n4. Transport\n5. Session\n6. Presentation\n7. Application\n\n**Mnemonic**: Please Do Not Throw Sausage Pizza Away',date:'Today'},
+  {id:2,title:'Data Structures Cheat Sheet',body:'## Arrays\n\nContiguous memory, O(1) access.\n\n## Linked Lists\n\nDynamic size, O(n) search.\n\n## Hash Tables\n\nAverage O(1) insert/lookup.',date:'Yesterday'},
+];
+let activeNote=notes[0].id;
+let noteId=3;
+let showingPreview=false;
+
+function addNote(){
+  const n={id:noteId++,title:'Untitled Note',body:'',date:'Today'};
+  notes.unshift(n);activeNote=n.id;renderNotes();
+}
+function deleteNote(){
+  if(notes.length<=1)return;
+  notes=notes.filter(n=>n.id!==activeNote);
+  activeNote=notes[0].id;renderNotes();
+}
+function saveCurrentNote(){
+  const n=notes.find(n=>n.id===activeNote);
+  if(!n)return;
+  n.title=document.getElementById('note-title').value;
+  n.body=document.getElementById('note-body').value;
+  renderSidebar();
+}
+function renderSidebar(){
+  const list=document.getElementById('notes-sidebar-list');
+  list.innerHTML=notes.map(n=>`
+    <div class="note-item ${n.id===activeNote?'active':''}" onclick="selectNote(${n.id})">
+      <div class="note-item-title">${n.title||'Untitled'}</div>
+      <div class="note-item-date">${n.date}</div>
+    </div>
+  `).join('');
+  document.getElementById('note-count').textContent=`${notes.length} note${notes.length!==1?'s':''}`;
+}
+function selectNote(id){
+  activeNote=id;renderNotes();
+}
+function renderNotes(){
+  renderSidebar();
+  const n=notes.find(n=>n.id===activeNote);
+  if(!n)return;
+  document.getElementById('note-title').value=n.title;
+  document.getElementById('note-body').value=n.body;
+  if(showingPreview)renderPreview();
+}
+function renderPreview(){
+  const body=document.getElementById('note-body').value;
+  const html=body
+    .replace(/^## (.+)$/gm,'<h2 style="font-size:14px;font-weight:700;margin:16px 0 8px;letter-spacing:-.01em">$1</h2>')
+    .replace(/^# (.+)$/gm,'<h1 style="font-size:18px;font-weight:700;margin:16px 0 8px">$1</h1>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/_(.+?)_/g,'<em>$1</em>')
+    .replace(/`(.+?)`/g,'<code style="background:rgba(255,255,255,.08);padding:2px 6px;font-size:10px">$1</code>')
+    .replace(/^- (.+)$/gm,'<li style="margin-left:16px;margin-bottom:4px">$1</li>')
+    .replace(/^\d+\. (.+)$/gm,'<li style="margin-left:16px;margin-bottom:4px">$1</li>')
+    .replace(/\n/g,'<br>');
+  document.getElementById('md-preview').innerHTML=html;
+}
+function togglePreview(){
+  showingPreview=!showingPreview;
+  document.getElementById('note-body').classList.toggle('hide',showingPreview);
+  document.getElementById('md-preview').classList.toggle('show',showingPreview);
+  document.getElementById('preview-btn').textContent=showingPreview?'Edit':'Preview';
+  if(showingPreview)renderPreview();
+}
+function mdWrap(before,after){
+  const ta=document.getElementById('note-body');
+  const start=ta.selectionStart,end=ta.selectionEnd;
+  const sel=ta.value.substring(start,end);
+  ta.value=ta.value.substring(0,start)+before+sel+after+ta.value.substring(end);
+  ta.focus();ta.selectionStart=start+before.length;ta.selectionEnd=end+before.length;
+  saveCurrentNote();
+}
+renderNotes();
+</script>
+</body>
+</html>
